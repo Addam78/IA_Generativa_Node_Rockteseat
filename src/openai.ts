@@ -5,6 +5,7 @@ import OpenAI from 'openai'
 import type { ChatCompletionTool, ChatCompletionMessageParam } from 'openai/resources/index'
 import { z } from 'zod'
 import { produtosEmEstoque, produtosEmFalta } from './database'
+import { todosProdutos } from './database.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') })
@@ -16,6 +17,11 @@ const schema = z.object({
 const client = new OpenAI({
   apiKey: process.env.GROQ_API_KEY,
   baseURL: 'https://api.groq.com/openai/v1',
+})
+
+const embeddingClient = new OpenAI({
+  apiKey: process.env.NVIDIA_API_KEY,
+  baseURL: 'https://integrate.api.nvidia.com/v1',
 })
 
 const tools: ChatCompletionTool[] = [
@@ -113,9 +119,27 @@ export const generateProducts = async (message: string) => {
   return schema.parse(output)
 }
 
-export const generateEmbeding = async(input:string) =>{
-  const response = await client.embeddings.create({
+export const generateEmbedding = async (input: string) => {
+ try{
+   const response = await embeddingClient.embeddings.create({
     input,
-    model:
+    model: 'nvidia/nv-embedqa-e5-v5',
+    // @ts-expect-error campos exigidos pela API da NVIDIA, fora do tipo padrão da SDK da OpenAI
+    input_type: 'query',
+    encoding_format: 'float',
   })
+  
+  console.dir(response,{depth:null})
+  return response.data[0].embedding ?? null
+ }catch(e){
+  return e
+ }
+}
+
+export const embedProducts = async () =>{
+  const produtos = todosProdutos()
+
+  await Promise.allSettled(produtos.map(p=> {
+    const embedding = generateEmbedding(`${p.nome}: ${p.descricao}`)
+  }))
 }
