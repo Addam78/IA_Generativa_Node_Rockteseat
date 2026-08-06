@@ -6,6 +6,7 @@ import type { ChatCompletionTool, ChatCompletionMessageParam } from 'openai/reso
 import { z } from 'zod'
 import { produtosEmEstoque, produtosEmFalta } from './database'
 import { todosProdutos, setarEmbedding } from './database.js'
+import type { ResponseCreateParams } from 'openai/resources/beta.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') })
@@ -147,4 +148,32 @@ export const embedProducts = async () => {
       }
     })
   )
+}
+export const generateResponse = async (params : ResponseCreateParams) =>{
+  const response = await client.responses.create(params)
+  
+  if(response.output_parsed){
+    return response.output_text
+  }
+  if(response.output_text){
+    return response.output_text
+  }
+  return null
+}
+
+export const generateCart = async (input: string, products: string[]) => {
+  // A Groq não suporta text.format json_schema (zodTextFormat/.parse) na Responses API,
+  // mesmo erro "does not support response format json_schema" de antes. Usa json_object
+  // + validação manual com Zod, igual no restante do projeto.
+  const output = await generateResponse({
+    model: 'llama-3.3-70b-versatile',
+    instructions: `Retorne uma lista de até 5 produtos que satisfação a necessidade do usuário. Os produtos disponíveis são os seguintes ${JSON.stringify(products)}. Responda sempre em formato json {produtos: string[]}.`,
+    input,
+    text: { format: { type: 'json_object' } },
+  })
+
+  if (!output) return null
+
+  const parsed = JSON.parse(output)
+  return schema.parse(parsed)
 }
