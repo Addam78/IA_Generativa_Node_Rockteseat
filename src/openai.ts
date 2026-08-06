@@ -5,7 +5,7 @@ import OpenAI from 'openai'
 import type { ChatCompletionTool, ChatCompletionMessageParam } from 'openai/resources/index'
 import { z } from 'zod'
 import { produtosEmEstoque, produtosEmFalta } from './database'
-import { todosProdutos } from './database.js'
+import { todosProdutos, setarEmbedding } from './database.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') })
@@ -119,27 +119,32 @@ export const generateProducts = async (message: string) => {
   return schema.parse(output)
 }
 
-export const generateEmbedding = async (input: string) => {
- try{
-   const response = await embeddingClient.embeddings.create({
-    input,
-    model: 'nvidia/nv-embedqa-e5-v5',
-    // @ts-expect-error campos exigidos pela API da NVIDIA, fora do tipo padrão da SDK da OpenAI
-    input_type: 'query',
-    encoding_format: 'float',
-  })
-  
-  console.dir(response,{depth:null})
-  return response.data[0].embedding ?? null
- }catch(e){
-  return e
- }
+export const generateEmbedding = async (input: string, inputType: 'query' | 'passage' = 'query') => {
+  try {
+    const response = await embeddingClient.embeddings.create({
+      input,
+      model: 'nvidia/nv-embedqa-e5-v5',
+      // @ts-expect-error campos exigidos pela API da NVIDIA, fora do tipo padrão da SDK da OpenAI
+      input_type: inputType,
+      encoding_format: 'float',
+    })
+
+    return response.data[0].embedding ?? null
+  } catch (e) {
+    console.error(e)
+    return null
+  }
 }
 
-export const embedProducts = async () =>{
+export const embedProducts = async () => {
   const produtos = todosProdutos()
 
-  await Promise.allSettled(produtos.map(p=> {
-    const embedding = generateEmbedding(`${p.nome}: ${p.descricao}`)
-  }))
+  await Promise.allSettled(
+    produtos.map(async (p, index) => {
+      const embedding = await generateEmbedding(`${p.nome}: ${p.descricao}`, 'passage')
+      if (embedding) {
+        setarEmbedding(index, embedding)
+      }
+    })
+  )
 }
