@@ -1,7 +1,13 @@
 import Fastify from 'fastify'
 import { generateProducts } from './openai'
-import { embedProducts, generateEmbedding, generateCart } from './openai.js'
+import { embedProducts, generateEmbedding, generateCart, generateRespostaComContexto } from './openai.js'
 import { produtosSimilares, todosProdutos } from './database.js'
+import { indexarArquivo, buscarContexto } from './vectorStore.js'
+import { todo } from 'node:test'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const app = Fastify()
 
@@ -36,8 +42,23 @@ app.post('/embeddings', async (req, reply) => {
 
 app.post<{ Body: { input: string } }>('/response', async (req, reply) => {
   const { input } = req.body
-  const cart = await generateCart(input, ['Feijão', 'Detergente'])
+  const contexto = await buscarContexto(input)
+  const cart = await generateCart(input, todosProdutos().map(p=>p.nome), contexto)
   reply.send(cart)
+})
+
+// Alternativa caseira ao "File Search" da OpenAI (vector_store_ids + tool file_search):
+// indexa o arquivo localmente (chunk + embedding via NVIDIA) em vez de subir pra API de Files da OpenAI.
+app.post('/upload', async (req, reply) => {
+  const totalChunks = await indexarArquivo(path.join(__dirname, '..', 'static', 'receitas.md'))
+  reply.status(201).send({ mensagem: 'Arquivo indexado com sucesso', totalChunks })
+})
+
+app.post<{ Body: { message: string } }>('/vector-search', async (req, reply) => {
+  const { message } = req.body
+  const contexto = await buscarContexto(message)
+  const resposta = await generateRespostaComContexto(message, contexto)
+  reply.send({  resposta })
 })
 
 app.listen({ port: 3333 }, () => {

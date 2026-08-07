@@ -15,6 +15,13 @@ const schema = z.object({
   produtos: z.array(z.string()),
 })
 
+const respostaContextoSchema = z.object({
+  encontrado: z.boolean(),
+  resposta: z.string(),
+  ingredientes: z.array(z.string()),
+  modoPreparo: z.array(z.string()),
+})
+
 const client = new OpenAI({
   apiKey: process.env.GROQ_API_KEY,
   baseURL: 'https://api.groq.com/openai/v1',
@@ -161,13 +168,17 @@ export const generateResponse = async (params : ResponseCreateParams) =>{
   return null
 }
 
-export const generateCart = async (input: string, products: string[]) => {
+export const generateCart = async (input: string, products: string[], contexto: string[] = []) => {
   // A Groq não suporta text.format json_schema (zodTextFormat/.parse) na Responses API,
   // mesmo erro "does not support response format json_schema" de antes. Usa json_object
   // + validação manual com Zod, igual no restante do projeto.
+  const contextoTexto = contexto.length
+    ? `\n\nContexto adicional (ex: receita ou descrição relacionada ao pedido, use para entender melhor o que o usuário precisa):\n${contexto.join('\n\n---\n\n')}`
+    : ''
+
   const output = await generateResponse({
     model: 'llama-3.3-70b-versatile',
-    instructions: `Retorne uma lista de até 5 produtos que satisfação a necessidade do usuário. Os produtos disponíveis são os seguintes ${JSON.stringify(products)}. Responda sempre em formato json {produtos: string[]}.`,
+    instructions: `Retorne uma lista de até 5 produtos que satisfação a necessidade do usuário. Escolha SOMENTE produtos que existam, com grafia EXATAMENTE igual, na lista a seguir - nunca invente ou altere um nome: ${JSON.stringify(products)}.${contextoTexto} Responda sempre em formato json {produtos: string[]}.`,
     input,
     text: { format: { type: 'json_object' } },
   })
@@ -175,5 +186,26 @@ export const generateCart = async (input: string, products: string[]) => {
   if (!output) return null
 
   const parsed = JSON.parse(output)
-  return schema.parse(parsed)
+  const { produtos } = schema.parse(parsed)
+
+  // Defesa contra alucinação: o modelo às vezes inventa produtos fora da lista permitida,
+  // ou ignora o limite de 5 pedido na instrução.
+  return { produtos: produtos.filter(nome => products.includes(nome)).slice(0, 5) }
+}
+// uploadFile/createVector (client.files.create + client.vectorStores.create) foram removidos:
+// essa API é exclusiva da OpenAI oficial (key sk-...) e não existe na Groq, NVIDIA ou OpenRouter.
+// A alternativa implementada é a vector store caseira em ./vectorStore.ts (chunking + embedding
+// via NVIDIA + cosineSimilarity), usada abaixo em generateRespostaComContexto.
+export const generateRespostaComContexto = async (pergunta: string, contexto: string[]) => {
+  const output = await generateResponse({
+    model: 'llama-3.3-70b-versatile',
+    instructions: `Responda à pergunta do usuário usando apenas as informações do contexto abaixo. Se a resposta não estiver no contexto, defina "encontrado" como false e explique em "resposta" que não encontrou a informação, deixando "ingredientes" e "modoPreparo" vazios.\n\nContexto:\n${contexto.join('\n\n---\n\n')}\n\nResponda sempre em formato json {encontrado: boolean, resposta: string, ingredientes: string[], modoPreparo: string[]}. "resposta" deve ser um resumo curto em texto corrido (sem repetir ingredientes/modoPreparo). "ingredientes" e "modoPreparo" são listas, um item por elemento do array.`,
+    input: pergunta,
+    text: { format: { type: 'json_object' } },
+  })
+
+  if (!output) return null
+
+  const parsed = JSON.parse(output)
+  return respostaContextoSchema.parse(parsed)
 }
