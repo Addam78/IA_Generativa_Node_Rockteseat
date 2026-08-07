@@ -167,7 +167,6 @@ export const generateResponse = async (params : ResponseCreateParams) =>{
   }
   return null
 }
-
 export const generateCart = async (input: string, products: string[], contexto: string[] = []) => {
   // A Groq não suporta text.format json_schema (zodTextFormat/.parse) na Responses API,
   // mesmo erro "does not support response format json_schema" de antes. Usa json_object
