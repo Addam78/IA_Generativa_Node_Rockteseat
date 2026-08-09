@@ -1,66 +1,49 @@
 import Fastify from 'fastify'
-import { generateProducts } from './openai'
-import { embedProducts, generateEmbedding, generateCart, generateRespostaComContexto } from './openai.js'
-import { produtosSimilares, todosProdutos } from './database.js'
-import { indexarArquivo, buscarContexto } from './vectorStore.js'
-import { todo } from 'node:test'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import fastifySwagger from '@fastify/swagger'
+import fastifyCors from '@fastify/cors'
+import scalarApiReference from '@scalar/fastify-api-reference'
+import { produtoRoutes } from './routes/produtoRoutes.js'
+import { receitaRoutes } from './routes/receitaRoutes.js'
+import { carrinhoRoutes } from './routes/carrinhoRoutes.js'
+import { embeddingRoutes } from './routes/embeddingRoutes.js'
+import { chatRoutes } from './routes/chatRoutes.js'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
+// Monta o app sem subir o servidor. O server.ts chama o listen; os testes usam
+// app.inject(), que executa a rota inteira sem abrir socket nenhum.
+export const buildApp = async () => {
+  const app = Fastify()
 
-const app = Fastify()
+  // Sem isso o front (Vite em :5173) não consegue chamar a API em :3333.
+  await app.register(fastifyCors, { origin: true })
 
-app.post<{ Body: { message: string } }>('/generate', async (req, res) => {
-  try {
-    const products = await generateProducts(req.body.message)
-    res.send(products)
-  } catch (e) {
-    console.error(e)
-    res.status(500).send({ error: 'Internal Server Error' })
-  }
-})
+  await app.register(fastifySwagger, {
+    openapi: {
+      info: {
+        title: 'IA Generativa Node — API',
+        description:
+          'API de estudos sobre integração com LLMs: function calling, embeddings, busca por similaridade e RAG.\n\n' +
+          'O front usa uma rota só: `POST /chat`. O modelo decide via *function calling* se vai buscar produtos, ' +
+          'consultar receitas ou montar um carrinho. As demais rotas expõem cada peça isolada, para estudo.\n\n' +
+          'Os índices vivem **em memória** e são gerados no boot do servidor. Como o `yarn dev` roda com ' +
+          '`tsx watch`, qualquer arquivo salvo reinicia o processo e reindexa.',
+        version: '2.0.0',
+      },
+      servers: [{ url: 'http://localhost:3333', description: 'Ambiente local' }],
+      tags: [
+        { name: 'Setup', description: 'Reindexação manual. O boot já faz isso automaticamente.' },
+        { name: 'Busca', description: 'Busca vetorial pura, sem LLM.' },
+        { name: 'Geração', description: 'Rotas que chamam o LLM para produzir a resposta.' },
+      ],
+    },
+  })
 
-app.post<{ Body: { message: string } }>('/cart', async (req, reply) => {
-  const { message } = req.body
-  const embedding = await generateEmbedding(message)
+  await app.register(scalarApiReference, { routePrefix: '/docs' })
 
-  if (!embedding) {
-    return reply.status(500).send('Embedding não gerada ')
-  }
-  const produtos = produtosSimilares(embedding)
-  return reply.send(produtos.map(p => ({
-    nome: p.nome, similiaridade: p.similaridade
-  })))
-})
+  await app.register(produtoRoutes)
+  await app.register(receitaRoutes)
+  await app.register(carrinhoRoutes)
+  await app.register(embeddingRoutes)
+  await app.register(chatRoutes)
 
-app.post('/embeddings', async (req, reply) => {
-  await embedProducts()
-  console.log(todosProdutos())
-  reply.status(200).send('ok')
-})
-
-app.post<{ Body: { input: string } }>('/response', async (req, reply) => {
-  const { input } = req.body
-  const contexto = await buscarContexto(input)
-  const cart = await generateCart(input, todosProdutos().map(p=>p.nome), contexto)
-  reply.send(cart)
-})
-
-// Alternativa caseira ao "File Search" da OpenAI (vector_store_ids + tool file_search):
-// indexa o arquivo localmente (chunk + embedding via NVIDIA) em vez de subir pra API de Files da OpenAI.
-app.post('/upload', async (req, reply) => {
-  const totalChunks = await indexarArquivo(path.join(__dirname, '..', 'static', 'receitas.md'))
-  reply.status(201).send({ mensagem: 'Arquivo indexado com sucesso', totalChunks })
-})
-
-app.post<{ Body: { message: string } }>('/vector-search', async (req, reply) => {
-  const { message } = req.body
-  const contexto = await buscarContexto(message)
-  const resposta = await generateRespostaComContexto(message, contexto)
-  reply.send({  resposta })
-})
-
-app.listen({ port: 3333 }, () => {
-  console.log('Server running on http://localhost:3333')
-})
+  return app
+}
