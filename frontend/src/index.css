@@ -1,0 +1,30 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --borda: #e5e7eb;
+  --texto: #111827;
+  --texto-fraco: #6b7280;
+  --fundo: #ffffff;
+  --fundo-fraco: #f9fafb;
+  --azul: #2563eb;
+  --azul-claro: #eff6ff;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--texto);
+}
+
+body {
+  background: var(--fundo-fraco);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+}
