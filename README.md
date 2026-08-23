@@ -14,6 +14,10 @@ A ideia é experimentar, na prática, os quatro pilares de uma integração com 
 
 Tem também um **front end em React** (`frontend/`) que conversa só com o `/chat`.
 
+> ⚠️ **Por enquanto, use só o backend.** O front ainda precisa de vários ajustes e não deve
+> ser considerado estável. O backend está completo — teste as rotas por `curl` ou pelo
+> [Scalar](#documentação-interativa-scalar) em `http://localhost:3333/docs`.
+
 ---
 
 ## Sumário
@@ -64,13 +68,14 @@ Produtos indexados: 52/52
 Chunks de receita indexados: 4
 ```
 
-**4. Suba o front (outro terminal)**
+**4. (Opcional, ainda instável) Suba o front**
 
 ```bash
 yarn --cwd frontend dev
 ```
 
 Abre em **http://localhost:5173**. Na primeira vez, rode `yarn install` dentro de `frontend/`.
+O front ainda está em ajuste — prefira testar pelo `/docs` ou por `curl` enquanto isso.
 
 **Rodando os testes**
 
@@ -440,7 +445,7 @@ Como o projeto é de estudo, ele mistura providers diferentes por tarefa, escolh
 
 | Provider | Modelo | Uso |
 |---|---|---|
-| **Groq** | `llama-3.3-70b-versatile` | Chat, function calling, geração de texto |
+| **Groq** | `openai/gpt-oss-120b` | Chat, function calling, geração de texto |
 | **NVIDIA** | `nvidia/nv-embedqa-e5-v5` | Geração de embeddings |
 
 Ambos são acessados pelo **SDK da `openai`**, só trocando o `baseURL` — os dois expõem uma API compatível com o formato da OpenAI, então não é preciso um client diferente para cada.

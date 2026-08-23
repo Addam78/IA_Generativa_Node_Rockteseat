@@ -4,11 +4,13 @@ import { CardAcao } from './components/CardAcao'
 import type { Mensagem } from './types'
 import './App.css'
 
+// Só perguntas que a base de receitas (static/receitas.md) consegue responder -
+// sugestão que cai fora do arquivo vira resposta vazia logo no primeiro clique.
 const SUGESTOES = [
-  'Tem macarrão?',
   'Quero fazer uma feijoada',
-  'Como faço um risoto?',
-  'Produtos de limpeza',
+  'Como faço uma moqueca de peixe?',
+  'Como faço um arrumadinho nordestino?',
+  'O que comprar junto com pão francês?',
 ]
 
 export default function App() {

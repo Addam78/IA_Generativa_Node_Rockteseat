@@ -14,7 +14,7 @@ export const env = {
 
   // Groq responde o chat/function calling; a NVIDIA gera os embeddings.
   // Separado porque a Groq não expõe modelo de embedding.
-  MODELO_CHAT: 'llama-3.3-70b-versatile',
+  MODELO_CHAT: 'openai/gpt-oss-120b',
   MODELO_EMBEDDING: 'nvidia/nv-embedqa-e5-v5',
 
   CAMINHO_RECEITAS: path.join(raiz, 'static', 'receitas.md'),
