@@ -4,7 +4,7 @@
     {
       "name": "backend",
       "runtimeExecutable": "yarn",
-      "runtimeArgs": ["dev"],
+      "runtimeArgs": ["--cwd", "backend", "dev"],
       "port": 3333
     },
     {

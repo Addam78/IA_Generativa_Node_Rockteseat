@@ -36,15 +36,16 @@ Tem também um **front end em React** (`frontend/`) que conversa só com o `/cha
 
 ## Como rodar
 
-**1. Instale as dependências**
+**1. Instale as dependências do backend**
 
 ```bash
+cd backend
 yarn install
 ```
 
-**2. Crie o `.env` na raiz**
+**2. Crie o `.env` dentro de `backend/`**
 
-Copie o `.env.example` e preencha com suas chaves:
+Copie o `backend/.env.example` e preencha com suas chaves:
 
 ```
 GROQ_API_KEY=
@@ -80,6 +81,7 @@ O front ainda está em ajuste — prefira testar pelo `/docs` ou por `curl` enqu
 **Rodando os testes**
 
 ```bash
+# dentro de backend/
 yarn test
 ```
 
@@ -95,7 +97,7 @@ Ali você tem a referência completa da API com **"Test Request"** — dá para 
 
 A especificação OpenAPI crua fica em `http://localhost:3333/docs/openapi.json` (útil para importar no Postman/Insomnia de uma vez só, em vez de criar as requests na mão).
 
-> A documentação é gerada a partir dos próprios `schema` declarados em [`src/routes/`](src/routes) — ela não é um arquivo separado que precisa ser mantido em sincronia. Mudou a rota, mudou o `/docs`.
+> A documentação é gerada a partir dos próprios `schema` declarados em [`src/routes/`](backend/src/routes) — ela não é um arquivo separado que precisa ser mantido em sincronia. Mudou a rota, mudou o `/docs`.
 
 ---
 
@@ -104,7 +106,7 @@ A especificação OpenAPI crua fica em `http://localhost:3333/docs/openapi.json`
 > **Os índices vivem num array dentro do processo Node.**
 > Não há banco de dados nem cache em disco. **Todo restart do servidor zera tudo.**
 
-O [`server.ts`](src/server.ts) reindexa catálogo e receitas **no boot**, logo após o `listen`. Não é preciso chamar `/embeddings` e `/upload` na mão — elas continuam existindo para reindexar sem reiniciar (por exemplo, depois de editar `receitas.md`).
+O [`server.ts`](backend/src/server.ts) reindexa catálogo e receitas **no boot**, logo após o `listen`. Não é preciso chamar `/embeddings` e `/upload` na mão — elas continuam existindo para reindexar sem reiniciar (por exemplo, depois de editar `receitas.md`).
 
 Como o `yarn dev` roda com `tsx watch`, **qualquer arquivo salvo reinicia o processo** e refaz os ~56 embeddings. Nos primeiros segundos após um restart, as rotas respondem sem contexto.
 
@@ -185,7 +187,7 @@ curl -X POST http://localhost:3333/chat \
 
 **Pré-requisito:** nenhum.
 
-O modelo recebe sua pergunta junto com a descrição de duas ferramentas: `produtos_em_estoque` e `produtos_em_falta`. Ele decide **sozinho** se precisa chamá-las antes de responder. Se decidir que sim, o servidor executa a função de verdade em [`produtoRepository.ts`](src/repositories/produtoRepository.ts), devolve o resultado ao modelo, e ele então formula a resposta final.
+O modelo recebe sua pergunta junto com a descrição de duas ferramentas: `produtos_em_estoque` e `produtos_em_falta`. Ele decide **sozinho** se precisa chamá-las antes de responder. Se decidir que sim, o servidor executa a função de verdade em [`produtoRepository.ts`](backend/src/repositories/produtoRepository.ts), devolve o resultado ao modelo, e ele então formula a resposta final.
 
 É o que impede o modelo de inventar estoque: ele não *adivinha* o que tem no mercado, ele *consulta*.
 
@@ -199,7 +201,7 @@ curl -X POST http://localhost:3333/generate \
 { "produtos": ["Farinha", "Açúcar", "Leite", "Óleo"] }
 ```
 
-> O ciclo se repete ([`completarComTools`](src/services/produtoService.ts)): a cada rodada o modelo pode pedir mais uma ferramenta, e o loop roda de novo até ele parar de pedir e devolver o texto final. É a mesma mecânica do `/chat`, só que com ferramentas mais simples.
+> O ciclo se repete ([`completarComTools`](backend/src/services/produtoService.ts)): a cada rodada o modelo pode pedir mais uma ferramenta, e o loop roda de novo até ele parar de pedir e devolver o texto final. É a mesma mecânica do `/chat`, só que com ferramentas mais simples.
 
 ---
 
@@ -244,7 +246,7 @@ Ou seja: o score absoluto de um resultado **irrelevante** pode ser maior que o d
 
 **Pré-requisito:** nenhum. **O boot já roda isso** — a rota serve para reindexar sem reiniciar.
 
-Percorre os 52 produtos de [`src/repositories/produtoRepository.ts`](src/repositories/produtoRepository.ts), gera o embedding de cada um (a partir de `nome: descrição`) e guarda em memória.
+Percorre os 52 produtos de [`src/repositories/produtoRepository.ts`](backend/src/repositories/produtoRepository.ts), gera o embedding de cada um (a partir de `nome: descrição`) e guarda em memória.
 
 ```bash
 curl -X POST http://localhost:3333/embeddings
@@ -267,7 +269,7 @@ Sem corpo na requisição. **Confira o `indexados`:** produto que aparecer em `f
 
 **Pré-requisito:** nenhum. **O boot já roda isso** — a rota serve para reindexar depois de editar o `.md`.
 
-Lê [`static/receitas.md`](static/receitas.md), quebra em pedaços (*chunks*) e gera o embedding de cada pedaço.
+Lê [`static/receitas.md`](backend/static/receitas.md), quebra em pedaços (*chunks*) e gera o embedding de cada pedaço.
 
 ```bash
 curl -X POST http://localhost:3333/upload
@@ -365,7 +367,7 @@ Um embedding é a tradução de um texto para uma **lista de números** (um veto
 
 ### Cosine similarity
 
-A conta que mede o quão próximas duas direções estão. Vai de `-1` (opostos) a `1` (idênticos). A implementação está em [`src/utils/similarity.ts`](src/utils/similarity.ts) — são cinco linhas, sem biblioteca nenhuma:
+A conta que mede o quão próximas duas direções estão. Vai de `-1` (opostos) a `1` (idênticos). A implementação está em [`src/utils/similarity.ts`](backend/src/utils/similarity.ts) — são cinco linhas, sem biblioteca nenhuma:
 
 ```ts
 export function cosineSimilarity(a: number[], b: number[]): number {
@@ -391,13 +393,13 @@ Serve para o modelo responder sobre conteúdo que ele nunca viu — documentos i
 
 ### Vector store
 
-O "banco de dados" dos embeddings. Em produção seria Pinecone, Qdrant, pgvector. Aqui é literalmente **um array em memória** ([`src/repositories/receitaRepository.ts`](src/repositories/receitaRepository.ts)) — o que é ruim para produção, mas ótimo para estudo: dá para ler a implementação inteira em 30 linhas e entender exatamente o que essas ferramentas fazem por baixo.
+O "banco de dados" dos embeddings. Em produção seria Pinecone, Qdrant, pgvector. Aqui é literalmente **um array em memória** ([`src/repositories/receitaRepository.ts`](backend/src/repositories/receitaRepository.ts)) — o que é ruim para produção, mas ótimo para estudo: dá para ler a implementação inteira em 30 linhas e entender exatamente o que essas ferramentas fazem por baixo.
 
 ### Agente
 
 Um LLM que, em vez de só responder, **escolhe qual ferramenta chamar** e usa o resultado para formular a resposta. É a diferença entre o `/chat` e as outras rotas: nelas você decide o que quer; nele, o modelo decide.
 
-O loop está em [`chatService.ts`](src/services/chatService.ts) e é mais simples do que parece: manda as mensagens com a lista de ferramentas, e se o modelo pedir alguma, executa, devolve o resultado como mensagem `tool` e chama de novo. Repete até ele responder em texto — com teto de 4 rodadas, senão um modelo teimoso trava o request.
+O loop está em [`chatService.ts`](backend/src/services/chatService.ts) e é mais simples do que parece: manda as mensagens com a lista de ferramentas, e se o modelo pedir alguma, executa, devolve o resultado como mensagem `tool` e chama de novo. Repete até ele responder em texto — com teto de 4 rodadas, senão um modelo teimoso trava o request.
 
 ---
 
@@ -406,29 +408,32 @@ O loop está em [`chatService.ts`](src/services/chatService.ts) e é mais simple
 O backend é separado em camadas: a **rota** declara URL e schema, o **controller** só traduz req/reply, o **service** tem a regra de negócio e o **repository** guarda os dados.
 
 ```
-src/
-├── server.ts              # Sobe o servidor e indexa no boot
-├── app.ts                 # buildApp(): monta o Fastify sem subir (permite testar com inject)
-├── config/
-│   ├── env.ts             # .env, modelos e caminhos
-│   └── llm.ts             # Clients da Groq e da NVIDIA
-├── routes/                # URL + schema OpenAPI de cada rota
-├── controllers/           # Recebem req/reply, sem regra de negócio
-├── services/
-│   ├── chatService.ts     # O agente: ferramentas e loop de tool calling
-│   ├── produtoService.ts  # Function calling e busca por similaridade
-│   ├── receitaService.ts  # Indexação e RAG das receitas
-│   ├── carrinhoService.ts # Montagem do carrinho
-│   └── embeddingService.ts
-├── repositories/
-│   ├── produtoRepository.ts  # Catálogo em memória + ranking
-│   └── receitaRepository.ts  # Vector store caseira
-└── utils/                 # cosineSimilarity, chunking, lotes
-static/
-└── receitas.md            # Base de conhecimento indexada no boot
-tests/
-├── unit/                  # Lógica pura: similaridade, chunking, ranking
-└── e2e/                   # Rotas via app.inject(), com os services mockados
+backend/                   # API Fastify (package.json próprio)
+├── src/
+│   ├── server.ts              # Sobe o servidor e indexa no boot
+│   ├── app.ts                 # buildApp(): monta o Fastify sem subir (permite testar com inject)
+│   ├── config/
+│   │   ├── env.ts             # .env, modelos e caminhos
+│   │   └── llm.ts             # Clients da Groq e da NVIDIA
+│   ├── routes/                # URL + schema OpenAPI de cada rota
+│   ├── controllers/           # Recebem req/reply, sem regra de negócio
+│   ├── services/
+│   │   ├── chatService.ts     # O agente: ferramentas e loop de tool calling
+│   │   ├── produtoService.ts  # Function calling e busca por similaridade
+│   │   ├── receitaService.ts  # Indexação e RAG das receitas
+│   │   ├── carrinhoService.ts # Montagem do carrinho
+│   │   └── embeddingService.ts
+│   ├── repositories/
+│   │   ├── produtoRepository.ts  # Catálogo em memória + ranking
+│   │   └── receitaRepository.ts  # Vector store caseira
+│   └── utils/                 # cosineSimilarity, chunking, lotes
+├── static/
+│   └── receitas.md            # Base de conhecimento indexada no boot
+├── tests/
+│   ├── unit/                  # Lógica pura: similaridade, chunking, ranking
+│   └── e2e/                   # Rotas via app.inject(), com os services mockados
+├── package.json
+└── .env                        # Suas chaves (GROQ_API_KEY, NVIDIA_API_KEY)
 frontend/                  # React + Vite (package.json próprio)
 ├── src/api.ts             # Client do POST /chat
 ├── src/App.tsx            # Tela do chat + carrinho
@@ -457,16 +462,16 @@ Ambos são acessados pelo **SDK da `openai`**, só trocando o `baseURL` — os d
 Decisões que valem registro, geralmente tomadas depois de bater de frente com alguma limitação:
 
 **Por que não usar o File Search da OpenAI?**
-A API de Files/Vector Stores (`client.files.create` + `client.vectorStores.create`) é **exclusiva da OpenAI oficial** — exige uma key `sk-...` e não existe na Groq, NVIDIA ou OpenRouter. Em vez de pagar por isso, o mesmo trabalho foi implementado à mão em [`receitaRepository.ts`](src/repositories/receitaRepository.ts) + [`receitaService.ts`](src/services/receitaService.ts): chunking + embedding + cosine similarity. Dá mais trabalho e ensina bem mais.
+A API de Files/Vector Stores (`client.files.create` + `client.vectorStores.create`) é **exclusiva da OpenAI oficial** — exige uma key `sk-...` e não existe na Groq, NVIDIA ou OpenRouter. Em vez de pagar por isso, o mesmo trabalho foi implementado à mão em [`receitaRepository.ts`](backend/src/repositories/receitaRepository.ts) + [`receitaService.ts`](backend/src/services/receitaService.ts): chunking + embedding + cosine similarity. Dá mais trabalho e ensina bem mais.
 
 **Por que Zod em vez de `response_format: json_schema`?**
 A Groq não suporta `json_schema`. A saída usa `json_object` (que só garante *um JSON válido*, não *o formato certo*) e a validação do formato fica por conta do Zod, manualmente.
 
 **Por que o `filter` no final do `montarCarrinho`?**
-Porque `json_object` não garante conteúdo. Mesmo instruído a escolher só da lista, o modelo às vezes inventa um produto ou devolve mais de 5. O `filter` + `slice` em [`carrinhoService.ts`](src/services/carrinhoService.ts) é a rede de segurança.
+Porque `json_object` não garante conteúdo. Mesmo instruído a escolher só da lista, o modelo às vezes inventa um produto ou devolve mais de 5. O `filter` + `slice` em [`carrinhoService.ts`](backend/src/services/carrinhoService.ts) é a rede de segurança.
 
 **Por que a indexação roda em lotes de 8?**
-Porque indexar os 52 produtos e os chunks das receitas de uma vez dispara ~56 requisições simultâneas e a NVIDIA responde `429`. Aconteceu de verdade: 2 produtos ficaram sem embedding e sumiram da busca, sem erro visível na API. Quem denunciou foi o campo `falhas` do `/embeddings`. O [`emLotes`](src/utils/lotes.ts) resolve, e o boot indexa catálogo e receitas em sequência, não em `Promise.all`.
+Porque indexar os 52 produtos e os chunks das receitas de uma vez dispara ~56 requisições simultâneas e a NVIDIA responde `429`. Aconteceu de verdade: 2 produtos ficaram sem embedding e sumiram da busca, sem erro visível na API. Quem denunciou foi o campo `falhas` do `/embeddings`. O [`emLotes`](backend/src/utils/lotes.ts) resolve, e o boot indexa catálogo e receitas em sequência, não em `Promise.all`.
 
 **Por que os testes de rota mockam os services?**
 Porque o objetivo é testar a rota — validação do body, status, formato da resposta — e não a Groq. Sem o mock, o teste fica lento, gasta cota e quebra sem internet. A lógica que dá para testar de verdade (similaridade, chunking, ranking) tem teste de unidade sem mock nenhum.
@@ -498,9 +503,9 @@ São coisas aceitáveis num projeto de estudo, mas que não sobreviveriam a prod
 
 O que falta:
 
-- **Modelo de dados.** `Product` precisa de `preco` e `store_id`; `Store` não existe. Hoje [`produtoRepository.ts`](src/repositories/produtoRepository.ts) guarda só `nome`, `estoque`, `descricao` e `embedding`, num array.
+- **Modelo de dados.** `Product` precisa de `preco` e `store_id`; `Store` não existe. Hoje [`produtoRepository.ts`](backend/src/repositories/produtoRepository.ts) guarda só `nome`, `estoque`, `descricao` e `embedding`, num array.
 - **Banco de dados.** Este é o ponto em que ele passa a ser necessário de verdade: o mesmo produto em várias lojas com preços diferentes não cabe bem num array em memória. Postgres + pgvector resolveria junto o problema de reindexar os embeddings a cada restart.
-- **Nova ferramenta no agente.** Algo como `comparar_precos(produto)` em [`chatService.ts`](src/services/chatService.ts).
+- **Nova ferramenta no agente.** Algo como `comparar_precos(produto)` em [`chatService.ts`](backend/src/services/chatService.ts).
 - **Ajustar o prompt e a tool existente.** ⚠️ Atenção: o `SYSTEM_PROMPT` atual **proíbe explicitamente** o assistente de falar sobre preço, e a `buscar_produtos` não devolve esse campo. Adicionar preço só no banco e no front não basta — a tela mostraria o valor e o assistente continuaria dizendo que não sabe.
 - **Card novo no front.** Uma ação `tipo: 'comparacao'` em [`CardAcao.tsx`](frontend/src/components/CardAcao.tsx).
 
