@@ -1,6 +1,6 @@
 # IA Generativa Node
 
-Projeto de **estudos** feito acompanhando o curso "Node.js com IA Generativa na prática" (Rocketseat), com adaptações e implementações próprias em cima do conteúdo original.
+> 📚 **Projeto de estudos**, feito acompanhando o curso **"Node.js com IA Generativa na prática"**, da **Rocketseat**. A base (rotas, fluxo de function calling, RAG) vem do curso; a organização em camadas, os testes, a documentação Scalar e boa parte das decisões registradas em [Detalhes de implementação](#detalhes-de-implementação) são adaptações e extensões próprias em cima do conteúdo original.
 
 A ideia é experimentar, na prática, os quatro pilares de uma integração com LLM num backend Node/TypeScript:
 
