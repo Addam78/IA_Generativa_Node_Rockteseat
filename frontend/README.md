@@ -1,32 +1,25 @@
-# React + TypeScript + Vite
+# Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Front em React + Vite que conversa com a rota `POST /chat` do [backend](../backend).
 
-Currently, two official plugins are available:
+> ⚠️ **Ainda em ajuste, não estável.** Veja o [README principal](../README.md) para o status completo do projeto e para testar pelo backend ([Scalar](../README.md#documentação-interativa-scalar) ou `curl`) enquanto isso.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Como rodar
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+yarn install
+yarn dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Abre em `http://localhost:5173`. Precisa do backend rodando em `http://localhost:3333` (configurável em `.env`, veja `.env.example`).
+
+## Estrutura
+
+```
+src/
+├── api.ts                   # Client do POST /chat
+├── App.tsx                  # Tela do chat + carrinho
+└── components/CardAcao.tsx  # Renderiza cada ação devolvida pelo agente
+```
+
+Stack: React, TypeScript, Vite, Oxlint.

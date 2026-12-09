@@ -513,7 +513,6 @@ O que falta:
 
 - **Persistir o carrinho** com `localStorage` (rápido, não depende de banco).
 - **Validar o comportamento do agente com consulta irrelevante.** A busca vetorial sempre devolve algo, então o modelo é instruído a dizer que não encontrou. Falta confirmar que ele obedece — por exemplo, pedindo "me vê um pneu de carro".
-- **Rodar `yarn test` depois das últimas mudanças.** Os testes passaram antes do refactor de lotes; depois disso só o typecheck foi verificado.
 
 ---
 
