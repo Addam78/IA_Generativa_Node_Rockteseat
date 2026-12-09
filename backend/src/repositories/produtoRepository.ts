@@ -1,3 +1,5 @@
+import { cosineSimilarity } from "../utils/similarity.js";
+
 const produtos: {
   nome: string;
   estoque: number;
@@ -305,23 +307,32 @@ export const produtosEmFalta = () => {
 };
 
 export const todosProdutos = () => [...produtos];
-export const setarEmbedding = (index: number, embedding: number[]) =>
-  (produtos[index].embedding = embedding);
 
-export function cosineSimilarity(a: number[], b: number[]): number {
-  const dotProduct = a.reduce((sum, val, i) => sum + val * b[i], 0);
-  const magnitudeA = Math.sqrt(a.reduce((sum, val) => sum + val * val, 0));
-  const magnitudeB = Math.sqrt(b.reduce((sum, val) => sum + val * val, 0));
-  return dotProduct / (magnitudeA * magnitudeB);
-}
+export const setarEmbedding = (index: number, embedding: number[]) => {
+  const produto = produtos[index];
+  if (produto) produto.embedding = embedding;
+};
 
-export const produtosSimilares = (embedding: number[]) => {
-  return produtos
+// Descarta o que ficou muito longe do primeiro colocado.
+// Um corte fixo (ex: score > 0.5) não funciona aqui: testando com o catálogo real,
+// "pneu de carro" deu 0.41 em Pão Integral e "feijoada" deu 0.31 em Feijão. O score sozinho
+// não diz se o resultado presta - o que ajuda é a distância até o topo. Mesmo assim isso só
+// corta a cauda; quem decide se o resultado responde a pergunta é o LLM no chatService.
+export const produtosSimilares = (
+  embedding: number[],
+  { limite = 10, corte = 0.85 }: { limite?: number; corte?: number } = {}
+) => {
+  const ranqueados = produtos
     .filter(p => p.embedding)
     .map(p => ({
       ...p,
       similaridade: cosineSimilarity(p.embedding!, embedding)
     }))
     .sort((a, b) => b.similaridade - a.similaridade)
-    .slice(0, 10)
-} 
+
+  const topo = ranqueados[0]?.similaridade ?? 0
+
+  return ranqueados
+    .filter(p => p.similaridade >= topo * corte)
+    .slice(0, limite)
+}
